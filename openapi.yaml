@@ -126,7 +126,11 @@ paths:
         "400":
           $ref: "#/components/responses/Error"
         "401":
-          description: Missing, malformed, expired, or revoked invitation token
+          description: Missing, malformed, expired, or unknown invitation token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/Error"
 
@@ -517,6 +521,8 @@ paths:
       tags: [Pricing Plans]
       operationId: listPricingPlans
       summary: List all pricing plans
+      security:
+        - InvitationCookie: []
       responses:
         "200":
           description: Pricing plans sorted by plan code
@@ -526,6 +532,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PricingPlanListItem"
+        "401":
+          description: Missing or invalid invitation cookie
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -909,6 +917,11 @@ paths:
 
 components:
   securitySchemes:
+    InvitationCookie:
+      type: apiKey
+      in: cookie
+      name: invitation
+      description: The HttpOnly cookie issued when the visitor confirms an invitation
     OwnerApiKey:
       type: http
       scheme: bearer

@@ -43,6 +43,7 @@ jobs:
         working-directory: pricing-backend
         run: |
           chmod +x ./mvnw
+          ./mvnw -f invitation-auth/pom.xml clean install
           ./mvnw clean verify
 
       - name: Build Docker image

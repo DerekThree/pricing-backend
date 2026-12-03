@@ -3,6 +3,7 @@ package com.pricing.backend;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -38,6 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class InvitationApiTests {
 
 	private static final String PATH = "/api/v1/invitations/create";
+	private static final String ENTER_PATH = "/api/v1/invitations/enter";
+	private static final String PRICING_PLANS_PATH = "/api/v1/pricing-plans";
 	private static final String AUTHORIZATION = "Bearer test-owner-key";
 	private static final String REQUEST = """
 			{"reference":"Example application 1"}
@@ -60,6 +63,83 @@ class InvitationApiTests {
 		UUID firstId = assertPersisted(firstToken, "Example application 1", before, after);
 		UUID secondId = assertPersisted(secondToken, "Example application 2", before, after);
 		assertThat(secondId).isNotEqualTo(firstId);
+	}
+
+	@Test
+	void confirmsAnInvitationAndRecordsItsLatestAccess() throws Exception {
+		Instant created = Instant.now();
+		String reference = "Confirmed application";
+		String token = createInvitation(reference);
+		UUID id = assertPersisted(token, reference, created, Instant.now());
+		OffsetDateTime previousAccess = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+		OffsetDateTime expiresAt = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(3);
+		jdbc.update("update invitations set last_accessed_at = ?, expires_at = ? where id = ?",
+				previousAccess, expiresAt, id);
+
+		Instant before = Instant.now();
+		var response = mockMvc.perform(post(ENTER_PATH).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"token\":\"" + token + "\"}"))
+				.andExpect(status().isNoContent())
+				.andReturn().getResponse();
+
+		assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).hasSize(1);
+		String cookie = response.getHeader(HttpHeaders.SET_COOKIE);
+		assertThat(cookie).startsWith("invitation=" + token + ";")
+				.contains("Path=/api", "Secure", "HttpOnly", "SameSite=Lax")
+				.doesNotContain("Domain=");
+		long maxAge = Long.parseLong(cookie.split("Max-Age=")[1].split(";", 2)[0]);
+		assertThat(maxAge).isBetween(1L, Duration.between(before, expiresAt.toInstant()).toSeconds());
+		OffsetDateTime lastAccess = jdbc.queryForObject(
+				"select last_accessed_at from invitations where id = ?", OffsetDateTime.class, id);
+		assertThat(lastAccess.getOffset()).isEqualTo(ZoneOffset.UTC);
+		assertThat(lastAccess.toInstant()).isBetween(before, Instant.now());
+	}
+
+	@Test
+	void rejectsInvalidTokensEvenWithAnExistingCookie() throws Exception {
+		Instant before = Instant.now();
+		String token = createInvitation("Expired application");
+		UUID id = assertPersisted(token, "Expired application", before, Instant.now());
+		jdbc.update("update invitations set expires_at = ? where id = ?",
+				OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(1), id);
+		String activeToken = createInvitation("Existing cookie");
+		String[] denied = {"", "{}", "{\"token\":\"malformed\"}",
+				"{\"token\":\"" + "A".repeat(43) + "\"}", "{\"token\":\"" + token + "\"}"};
+
+		for (String request : denied) {
+			var response = mockMvc.perform(post(ENTER_PATH)
+					.cookie(new Cookie("invitation", activeToken))
+					.contentType(MediaType.APPLICATION_JSON).content(request))
+					.andExpect(status().isUnauthorized())
+					.andExpect(jsonPath("$.message").value("Invitation is invalid or expired"))
+					.andReturn().getResponse();
+			assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).isEmpty();
+		}
+		assertThat(jdbc.queryForObject("select last_accessed_at from invitations where id = ?",
+				OffsetDateTime.class, id)).isNull();
+	}
+
+	@Test
+	void loadsPricingPlansWithTheIssuedCookie() throws Exception {
+		mockMvc.perform(get(PRICING_PLANS_PATH)).andExpect(status().isUnauthorized());
+		mockMvc.perform(get(PRICING_PLANS_PATH).cookie(new Cookie("invitation", "invalid")))
+				.andExpect(status().isUnauthorized());
+
+		String token = createInvitation("Pricing plan visitor");
+		var response = mockMvc.perform(post(ENTER_PATH)
+				.header(HttpHeaders.ORIGIN, "http://localhost:5173")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+				.andExpect(status().isNoContent())
+				.andReturn().getResponse();
+		assertThat(response.getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS))
+				.isEqualTo("true");
+
+		mockMvc.perform(get(PRICING_PLANS_PATH).cookie(response.getCookie("invitation"))
+				.header(HttpHeaders.ORIGIN, "http://localhost:5173"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$").isArray())
+				.andExpect(result -> assertThat(result.getResponse()
+						.getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS)).isEqualTo("true"));
 	}
 
 	@Test
