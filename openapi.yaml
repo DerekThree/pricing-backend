@@ -10,6 +10,9 @@ servers:
   - url: http://localhost:8080
     description: Local development server
 
+security:
+  - InvitationCookie: []
+
 tags:
   - name: Branches
   - name: Regions
@@ -148,6 +151,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/BranchListItem"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -167,6 +172,8 @@ paths:
           $ref: "#/components/responses/BranchDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -182,6 +189,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/BranchDetail"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -203,6 +212,8 @@ paths:
           $ref: "#/components/responses/BranchDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -216,6 +227,8 @@ paths:
       responses:
         "204":
           description: Branch deleted
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -237,6 +250,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RegionListItem"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -256,6 +271,8 @@ paths:
           $ref: "#/components/responses/RegionDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -280,6 +297,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RegionOptions"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -295,6 +314,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/RegionDetail"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -316,6 +337,8 @@ paths:
           $ref: "#/components/responses/RegionDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -329,6 +352,8 @@ paths:
       responses:
         "204":
           description: Region deleted
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -350,6 +375,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ProductListItem"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -369,6 +396,8 @@ paths:
           $ref: "#/components/responses/ProductDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -384,6 +413,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/ProductDetail"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -405,6 +436,8 @@ paths:
           $ref: "#/components/responses/ProductDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -418,6 +451,8 @@ paths:
       responses:
         "204":
           description: Product deleted
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -439,6 +474,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/FeeListItem"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -458,6 +495,8 @@ paths:
           $ref: "#/components/responses/FeeDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -473,6 +512,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/FeeDetail"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -494,6 +535,8 @@ paths:
           $ref: "#/components/responses/FeeDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "409":
           $ref: "#/components/responses/Error"
         "404":
@@ -509,6 +552,8 @@ paths:
       responses:
         "204":
           description: Fee deleted
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -521,8 +566,6 @@ paths:
       tags: [Pricing Plans]
       operationId: listPricingPlans
       summary: List all pricing plans
-      security:
-        - InvitationCookie: []
       responses:
         "200":
           description: Pricing plans sorted by plan code
@@ -533,7 +576,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/PricingPlanListItem"
         "401":
-          description: Missing or invalid invitation cookie
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -553,6 +596,8 @@ paths:
           $ref: "#/components/responses/PricingPlanDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -577,6 +622,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PricingPlanOptions"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -609,6 +656,8 @@ paths:
                 $ref: "#/components/schemas/PricingPlanOptions"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -626,6 +675,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/PricingPlanDetail"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -647,6 +698,8 @@ paths:
           $ref: "#/components/responses/PricingPlanDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -660,6 +713,8 @@ paths:
       responses:
         "204":
           description: Pricing plan deleted
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -681,6 +736,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AttributeListItem"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -700,6 +757,8 @@ paths:
           $ref: "#/components/responses/AttributeDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -715,6 +774,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/AttributeDetail"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -736,6 +797,8 @@ paths:
           $ref: "#/components/responses/AttributeDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "409":
           $ref: "#/components/responses/Error"
         "404":
@@ -751,6 +814,8 @@ paths:
       responses:
         "204":
           description: Account attribute deleted
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -770,6 +835,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SimulatorDate"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
     put:
       tags: [Simulator]
       operationId: setSimulatorDate
@@ -789,6 +856,8 @@ paths:
                 $ref: "#/components/schemas/SimulatorDate"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
 
   /api/v1/simulator/options:
     get:
@@ -802,6 +871,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SimulatorOptions"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -821,6 +892,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ReasonListItem"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -840,6 +913,8 @@ paths:
           $ref: "#/components/responses/ReasonDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -857,6 +932,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReasonOptions"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "500":
           $ref: "#/components/responses/Error"
         "503":
@@ -872,6 +949,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/ReasonDetail"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -893,6 +972,8 @@ paths:
           $ref: "#/components/responses/ReasonDetail"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "409":
           $ref: "#/components/responses/Error"
         "404":
@@ -908,6 +989,8 @@ paths:
       responses:
         "204":
           description: Eligibility reason deleted
+        "401":
+          $ref: "#/components/responses/InvitationUnauthorized"
         "404":
           $ref: "#/components/responses/Error"
         "500":
@@ -938,6 +1021,12 @@ components:
         format: int64
 
   responses:
+    InvitationUnauthorized:
+      description: Missing, malformed, unknown, or expired invitation cookie
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     BranchDetail:
       description: Branch response
       content:

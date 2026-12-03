@@ -15,6 +15,7 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.jayway.jsonpath.JsonPath;
+import com.pricing.backend.generated.api.InvitationsApi;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -40,6 +42,7 @@ class InvitationApiTests {
 
 	private static final String PATH = "/api/v1/invitations/create";
 	private static final String ENTER_PATH = "/api/v1/invitations/enter";
+	private static final String BRANCHES_PATH = "/api/v1/branches";
 	private static final String PRICING_PLANS_PATH = "/api/v1/pricing-plans";
 	private static final String AUTHORIZATION = "Bearer test-owner-key";
 	private static final String REQUEST = """
@@ -143,6 +146,66 @@ class InvitationApiTests {
 	}
 
 	@Test
+	void requiresAnInvitationCookieOnRoutesWithoutAnException() throws Exception {
+		mockMvc.perform(get(BRANCHES_PATH))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Unauthorized"));
+		mockMvc.perform(post(BRANCHES_PATH).contentType(MediaType.APPLICATION_JSON)
+				.content("{}"))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get(BRANCHES_PATH).header(HttpHeaders.AUTHORIZATION, AUTHORIZATION))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/unmapped")).andExpect(status().isUnauthorized());
+
+		var cookie = invitationCookie("Default protection");
+		mockMvc.perform(get(BRANCHES_PATH).cookie(cookie)).andExpect(status().isOk());
+		mockMvc.perform(get("/api/v1/unmapped").cookie(cookie)).andExpect(status().isNotFound());
+		mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
+	}
+
+	@Test
+	void rejectsMalformedUnknownAndExpiredCookiesOnReadsAndWrites() throws Exception {
+		Instant before = Instant.now();
+		String token = createInvitation("Expiring visitor");
+		UUID id = assertPersisted(token, "Expiring visitor", before, Instant.now());
+		mockMvc.perform(get(BRANCHES_PATH).cookie(new Cookie("invitation", token)))
+				.andExpect(status().isOk());
+		jdbc.update("update invitations set expires_at = ? where id = ?",
+				OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(1), id);
+
+		for (String denied : new String[] {"malformed", "A".repeat(43), token}) {
+			var cookie = new Cookie("invitation", denied);
+			mockMvc.perform(get(BRANCHES_PATH).cookie(cookie)).andExpect(status().isUnauthorized());
+			mockMvc.perform(post(BRANCHES_PATH).cookie(cookie)
+					.contentType(MediaType.APPLICATION_JSON).content("{}"))
+					.andExpect(status().isUnauthorized());
+		}
+	}
+
+	@Test
+	void sharesBranchMutationsBetweenInvitedVisitors() throws Exception {
+		var editor = invitationCookie("Branch editor");
+		var reader = invitationCookie("Branch reader");
+		String created = mockMvc.perform(post(BRANCHES_PATH).cookie(editor)
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"branchCode":"AUTHBRANCH03","branchName":"Shared branch",
+						 "state":"TX","zipCode":"73301","updatedBy":"Test"}
+						"""))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		Number id = JsonPath.read(created, "$.id");
+
+		try {
+			mockMvc.perform(get(BRANCHES_PATH).cookie(reader))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$[?(@.branch == 'AUTHBRANCH03 - Shared branch')]").isNotEmpty());
+		} finally {
+			mockMvc.perform(delete(BRANCHES_PATH + "/{id}", id).cookie(reader))
+					.andExpect(status().isNoContent());
+		}
+	}
+
+	@Test
 	void requiresReference() throws Exception {
 		for (String invalid : new String[] {"{}", "{\"reference\":\" \"}"}) {
 			mockMvc.perform(post(PATH).header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
@@ -158,9 +221,13 @@ class InvitationApiTests {
 		mockMvc.perform(post(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer wrong-key")
 				.contentType(MediaType.APPLICATION_JSON).content(REQUEST))
 				.andExpect(status().isUnauthorized());
-		mockMvc.perform(post(PATH).cookie(new Cookie("invitation", "recruiter-token"))
-				.contentType(MediaType.APPLICATION_JSON).content(REQUEST))
-				.andExpect(status().isUnauthorized());
+		var visitor = invitationCookie("Visitor without owner access");
+		for (String path : new String[] {
+				PATH, InvitationsApi.PATH_LIST_INVITATIONS, InvitationsApi.PATH_DELETE_INVITATION}) {
+			mockMvc.perform(post(path).cookie(visitor)
+					.contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+					.andExpect(status().isUnauthorized());
+		}
 	}
 
 	@Test
@@ -176,12 +243,19 @@ class InvitationApiTests {
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
 		var contract = new ObjectMapper(new YAMLFactory()).readTree(response);
+		assertThat(contract.path("security").get(0).has("InvitationCookie")).isTrue();
+		var paths = contract.path("paths");
+		assertThat(paths.path(BRANCHES_PATH).path("post").path("responses").path("401")
+				.path("$ref").asText()).isEqualTo("#/components/responses/InvitationUnauthorized");
 		for (String operation : new String[] {"create", "list", "delete", "enter"}) {
-			assertThat(contract.path("paths").path("/api/v1/invitations/" + operation)
-					.has("post")).isTrue();
+			assertThat(paths.path("/api/v1/invitations/" + operation).has("post")).isTrue();
 		}
-		assertThat(contract.path("paths").path(PATH).path("post").path("security")
-				.get(0).has("OwnerApiKey")).isTrue();
+		assertThat(paths.path(PATH).path("post").path("security").get(0).has("OwnerApiKey"))
+				.isTrue();
+	}
+
+	private Cookie invitationCookie(String reference) throws Exception {
+		return new Cookie("invitation", createInvitation(reference));
 	}
 
 	private String createInvitation(String reference) throws Exception {
