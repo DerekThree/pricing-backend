@@ -19,8 +19,117 @@ tags:
   - name: Eligibility Reasons  
   - name: Pricing Plans
   - name: Simulator  
+  - name: Invitations
 
 paths:
+  /api/v1/invitations/create:
+    post:
+      tags: [Invitations]
+      operationId: createInvitation
+      summary: Create an invitation
+      description: Creates a reusable invitation valid for 90 days and returns its Dashboard URL.
+      security:
+        - OwnerApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationCreateRequest"
+      responses:
+        "201":
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationCreateResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          description: Missing or invalid owner API key
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/invitations/list:
+    post:
+      tags: [Invitations]
+      operationId: listInvitations
+      summary: List invitation status and latest access
+      description: Returns invitation metadata. Credentials and invitation URLs are omitted.
+      security:
+        - OwnerApiKey: []
+      responses:
+        "200":
+          description: Invitation metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvitationListItem"
+        "401":
+          description: Missing or invalid owner API key
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/invitations/delete:
+    post:
+      tags: [Invitations]
+      operationId: deleteInvitation
+      summary: Revoke an invitation
+      description: Marks the invitation revoked and retains its metadata and access timestamp.
+      security:
+        - OwnerApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationDeleteRequest"
+      responses:
+        "204":
+          description: Invitation revoked
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          description: Missing or invalid owner API key
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/invitations/enter:
+    post:
+      tags: [Invitations]
+      operationId: enterInvitation
+      summary: Confirm invitation access
+      description: >-
+        Validates the invitation token and records access using the current server UTC time.
+        Issues an unsigned invitation cookie containing the same token. The cookie uses Secure,
+        HttpOnly, SameSite=Lax, Path=/api, and host-only scope. It expires no later than the
+        invitation. Opening or previewing the invitation URL alone does not record access.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationTokenRequest"
+      responses:
+        "204":
+          description: Invitation accepted and access recorded
+          headers:
+            Set-Cookie:
+              description: Invitation cookie containing the presented opaque token
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          description: Missing, malformed, expired, or revoked invitation token
+        "500":
+          $ref: "#/components/responses/Error"
+
   /api/v1/branches:
     get:
       tags: [Branches]
@@ -799,6 +908,12 @@ paths:
           $ref: "#/components/responses/SyntheticServiceUnavailable"
 
 components:
+  securitySchemes:
+    OwnerApiKey:
+      type: http
+      scheme: bearer
+      description: The owner API key sent in the Authorization header as a Bearer credential
+
   parameters:
     ResourceId:
       name: id
@@ -870,6 +985,62 @@ components:
             message: The app could not complete the backend request. Please try again later.
 
   schemas:
+    InvitationCreateRequest:
+      type: object
+      required: [reference]
+      properties:
+        reference:
+          type: string
+          minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
+          description: Reference for the job application
+
+    InvitationCreateResponse:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Dashboard HTTPS URL containing the invitation token
+
+    InvitationListItem:
+      type: object
+      required: [id, reference, expiresAt, revoked, lastAccessedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+          description: UTC expiration time
+        revoked:
+          type: boolean
+        lastAccessedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Latest recorded access in UTC. Null means Never.
+
+    InvitationDeleteRequest:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+
+    InvitationTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Opaque invitation token read from the Dashboard URL
+
     SimulatorOptions:
       type: object
       required:

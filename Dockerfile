@@ -5,7 +5,7 @@ COPY pricing-engine/src/main/resources/db/migration/ \
     /app/pricing-engine/src/main/resources/db/migration/
 COPY pricing-engine/src/main/resources/db/postgresql/ \
     /app/pricing-engine/src/main/resources/db/postgresql/
-RUN ./mvnw clean package
+RUN ./mvnw clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
