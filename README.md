@@ -24,16 +24,16 @@ The example local PostgreSQL configuration uses these values:
 
 - database: `pricingdb`
 - username: `pricinguser`
-- password: `POSTGRES_PASSWORD` from `deploy/local/.env`
+- password: `POSTGRES_INIT_PASSWORD` from `deploy/local/.env`
 - port: `5432`
 
-Override them with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
-`SPRING_DATASOURCE_PASSWORD` if needed.
+Configure Backend's connection with `SPRING_DATASOURCE_URL`, `PRICING_BACKEND_USERNAME`, and
+`PRICING_BACKEND_PASSWORD`.
 
 Then run the backend from this repository with its datasource password set:
 
 ```powershell
-$env:SPRING_DATASOURCE_PASSWORD = Read-Host 'Pricing Store password'
+$env:PRICING_BACKEND_PASSWORD = Read-Host 'Backend Pricing Store password'
 .\mvnw.cmd spring-boot:run
 ```
 
