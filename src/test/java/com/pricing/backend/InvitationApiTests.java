@@ -231,6 +231,46 @@ class InvitationApiTests {
 	}
 
 	@Test
+	void deletesOnlyTheSelectedInvitationAndRejectsItsLinkAndCookie() throws Exception {
+		Instant before = Instant.now();
+		String reference = "Example company - first application";
+		String token = createInvitation(reference);
+		UUID id = assertPersisted(token, reference, before, Instant.now());
+		String otherToken = createInvitation("Example company - second application");
+		String enterRequest = "{\"token\":\"" + token + "\"}";
+		var entered = mockMvc.perform(post(ENTER_PATH).contentType(MediaType.APPLICATION_JSON)
+				.content(enterRequest)).andExpect(status().isNoContent()).andReturn();
+		Cookie cookie = entered.getResponse().getCookie("invitation");
+		assertThat(cookie).isNotNull();
+		mockMvc.perform(get(BRANCHES_PATH).cookie(cookie)).andExpect(status().isOk());
+
+		String path = InvitationsApi.PATH_DELETE_INVITATION;
+		String request = "{\"id\":\"" + id + "\"}";
+		mockMvc.perform(post(path).cookie(cookie).contentType(MediaType.APPLICATION_JSON)
+				.content(request)).andExpect(status().isUnauthorized());
+		mockMvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, "Bearer wrong-key")
+				.contentType(MediaType.APPLICATION_JSON).content(request))
+				.andExpect(status().isUnauthorized());
+		assertThat(jdbc.queryForObject("select count(*) from invitations where id = ?",
+				Integer.class, id)).isEqualTo(1);
+
+		mockMvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
+				.contentType(MediaType.APPLICATION_JSON).content(request))
+				.andExpect(status().isNoContent());
+		assertThat(jdbc.queryForObject("select count(*) from invitations where id = ?",
+				Integer.class, id)).isZero();
+		mockMvc.perform(post(ENTER_PATH).contentType(MediaType.APPLICATION_JSON)
+				.content(enterRequest)).andExpect(status().isUnauthorized());
+		mockMvc.perform(get(BRANCHES_PATH).cookie(cookie))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get(BRANCHES_PATH).cookie(new Cookie("invitation", otherToken)))
+				.andExpect(status().isOk());
+		mockMvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
+				.contentType(MediaType.APPLICATION_JSON).content(request))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
 	void includesTheOwnerEndpointInGeneratedApiDocumentation() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())

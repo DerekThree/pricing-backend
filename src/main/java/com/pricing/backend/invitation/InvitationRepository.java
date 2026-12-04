@@ -10,6 +10,10 @@ import org.springframework.data.jpa.repository.Query;
 public interface InvitationRepository extends JpaRepository<InvitationEntity, UUID> {
 
 	@Modifying
+	@Query("delete from InvitationEntity where id = :id")
+	int deleteInvitation(UUID id);
+
+	@Modifying
 	@Query("""
 			update InvitationEntity
 			set lastAccessedAt = :now

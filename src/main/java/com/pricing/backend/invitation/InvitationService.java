@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.UUID;
 
 import com.pricing.invitation.InvitationAuthentication;
 import com.pricing.invitation.InvitationAuthentication.Invitation;
@@ -38,6 +39,11 @@ public class InvitationService {
 		repository.save(new InvitationEntity(reference,
 				InvitationAuthentication.hashToken(token), expiresAt));
 		return url;
+	}
+
+	@Transactional
+	public boolean delete(UUID id) {
+		return repository.deleteInvitation(id) == 1;
 	}
 
 	@Transactional

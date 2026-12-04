@@ -79,8 +79,8 @@ paths:
     post:
       tags: [Invitations]
       operationId: deleteInvitation
-      summary: Revoke an invitation
-      description: Marks the invitation revoked and retains its metadata and access timestamp.
+      summary: Delete an invitation
+      description: Deletes the invitation and its metadata, invalidating its link and cookies.
       security:
         - OwnerApiKey: []
       requestBody:
@@ -91,7 +91,7 @@ paths:
               $ref: "#/components/schemas/InvitationDeleteRequest"
       responses:
         "204":
-          description: Invitation revoked
+          description: Invitation deleted
         "400":
           $ref: "#/components/responses/Error"
         "401":
