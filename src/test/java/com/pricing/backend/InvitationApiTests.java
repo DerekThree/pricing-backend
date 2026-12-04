@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class InvitationApiTests {
 
 	private static final String PATH = "/api/v1/invitations/create";
+	private static final String LIST_PATH = InvitationsApi.PATH_LIST_INVITATIONS;
 	private static final String ENTER_PATH = "/api/v1/invitations/enter";
 	private static final String BRANCHES_PATH = "/api/v1/branches";
 	private static final String PRICING_PLANS_PATH = "/api/v1/pricing-plans";
@@ -221,13 +222,56 @@ class InvitationApiTests {
 		mockMvc.perform(post(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer wrong-key")
 				.contentType(MediaType.APPLICATION_JSON).content(REQUEST))
 				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post(LIST_PATH)).andExpect(status().isUnauthorized());
+		mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer wrong-key"))
+				.andExpect(status().isUnauthorized());
 		var visitor = invitationCookie("Visitor without owner access");
 		for (String path : new String[] {
-				PATH, InvitationsApi.PATH_LIST_INVITATIONS, InvitationsApi.PATH_DELETE_INVITATION}) {
+				PATH, LIST_PATH, InvitationsApi.PATH_DELETE_INVITATION}) {
 			mockMvc.perform(post(path).cookie(visitor)
 					.contentType(MediaType.APPLICATION_JSON).content(REQUEST))
 					.andExpect(status().isUnauthorized());
 		}
+	}
+
+	@Test
+	void listsInvitationMetadataWithUtcExpirationAndLatestAccess() throws Exception {
+		Instant beforeCreation = Instant.now();
+		String neverToken = createInvitation("Listed invitation awaiting a visit");
+		String accessedToken = createInvitation("Listed invitation with a visit");
+		Instant afterCreation = Instant.now();
+		mockMvc.perform(post(ENTER_PATH).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"token\":\"" + accessedToken + "\"}"))
+				.andExpect(status().isNoContent());
+
+		String response = mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION,
+				AUTHORIZATION)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertThat(response).doesNotContain(neverToken, accessedToken, "tokenHash", "\"url\"",
+				"https://dashboard.example.test");
+		assertThat(new ObjectMapper().readTree(response))
+				.filteredOn(item -> item.path("reference").asText().startsWith("Listed invitation "))
+				.allSatisfy(item -> {
+					assertThat(item.size()).isEqualTo(5);
+					assertThat(UUID.fromString(item.path("id").asText())).isNotNull();
+					assertThat(item.path("revoked").isBoolean()).isTrue();
+					var expiresAt = OffsetDateTime.parse(item.path("expiresAt").asText());
+					assertThat(expiresAt.getOffset()).isEqualTo(ZoneOffset.UTC);
+					assertThat(expiresAt.toInstant()).isBetween(
+							beforeCreation.plus(90, ChronoUnit.DAYS),
+							afterCreation.plus(90, ChronoUnit.DAYS));
+				})
+				.satisfiesExactlyInAnyOrder(never -> {
+					assertThat(never.path("reference").asText())
+							.isEqualTo("Listed invitation awaiting a visit");
+					assertThat(never.path("lastAccessedAt").isNull()).isTrue();
+				}, accessed -> {
+					assertThat(accessed.path("reference").asText())
+							.isEqualTo("Listed invitation with a visit");
+					var lastAccess = OffsetDateTime.parse(accessed.path("lastAccessedAt").asText());
+					assertThat(lastAccess.getOffset()).isEqualTo(ZoneOffset.UTC);
+					assertThat(lastAccess.toInstant()).isBetween(afterCreation, Instant.now());
+				});
 	}
 
 	@Test
@@ -259,6 +303,11 @@ class InvitationApiTests {
 				.andExpect(status().isNoContent());
 		assertThat(jdbc.queryForObject("select count(*) from invitations where id = ?",
 				Integer.class, id)).isZero();
+		mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, AUTHORIZATION))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id == '" + id + "')]").isEmpty())
+				.andExpect(jsonPath("$[?(@.reference == 'Example company - second application')]")
+						.isNotEmpty());
 		mockMvc.perform(post(ENTER_PATH).contentType(MediaType.APPLICATION_JSON)
 				.content(enterRequest)).andExpect(status().isUnauthorized());
 		mockMvc.perform(get(BRANCHES_PATH).cookie(cookie))

@@ -4,9 +4,12 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
+import com.pricing.backend.generated.api.InvitationsApi;
 import com.pricing.backend.generated.model.ErrorResponse;
 import com.pricing.backend.generated.model.InvitationDeleteRequest;
+import com.pricing.backend.generated.model.InvitationListItem;
 import com.pricing.backend.generated.model.InvitationTokenRequest;
 import com.pricing.invitation.InvitationAuthentication;
 import jakarta.validation.Valid;
@@ -33,6 +36,11 @@ public class InvitationController {
 	ResponseEntity<InvitationResponse> create(@Valid @RequestBody InvitationRequest request) {
 		URI url = service.create(request.reference());
 		return ResponseEntity.status(HttpStatus.CREATED).body(new InvitationResponse(url));
+	}
+
+	@PostMapping(InvitationsApi.PATH_LIST_INVITATIONS)
+	ResponseEntity<List<InvitationListItem>> list() {
+		return ResponseEntity.ok(service.list());
 	}
 
 	@PostMapping("/api/v1/invitations/delete")

@@ -5,9 +5,11 @@ import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.pricing.backend.generated.model.InvitationListItem;
 import com.pricing.invitation.InvitationAuthentication;
 import com.pricing.invitation.InvitationAuthentication.Invitation;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +41,17 @@ public class InvitationService {
 		repository.save(new InvitationEntity(reference,
 				InvitationAuthentication.hashToken(token), expiresAt));
 		return url;
+	}
+
+	@Transactional(readOnly = true)
+	public List<InvitationListItem> list() {
+		return repository.findAll().stream().map(invitation -> {
+			var lastAccessedAt = invitation.getLastAccessedAt();
+			return new InvitationListItem(invitation.getId(), invitation.getReference(),
+					invitation.getExpiresAt().withOffsetSameInstant(ZoneOffset.UTC),
+					invitation.isRevoked(), lastAccessedAt == null ? null
+							: lastAccessedAt.withOffsetSameInstant(ZoneOffset.UTC));
+		}).toList();
 	}
 
 	@Transactional
